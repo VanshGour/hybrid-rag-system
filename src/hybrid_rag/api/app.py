@@ -65,7 +65,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def ui() -> HTMLResponse:
         if STATIC_INDEX.exists():
             return HTMLResponse(STATIC_INDEX.read_text(encoding="utf-8"))
-        return HTMLResponse("<h1>Hybrid RAG API</h1><p>Visit <a href='/docs'>/docs</a>.</p>")
+        return HTMLResponse("<h1>VeriRAG API</h1><p>Visit <a href='/docs'>/docs</a>.</p>")
+
+    @application.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> Response:
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+            '<rect width="32" height="32" rx="8" fill="#2563eb"/>'
+            '<path d="M9 10l7 13 7-13" fill="none" stroke="#fff" stroke-width="3" '
+            'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        )
+        return Response(content=svg, media_type="image/svg+xml")
 
     @application.get("/health")
     async def health(request: Request) -> dict[str, Any]:

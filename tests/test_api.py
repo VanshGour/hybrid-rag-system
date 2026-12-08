@@ -17,6 +17,13 @@ def test_api_end_to_end_lifecycle(tmp_path: Path) -> None:
         assert health.json()["status"] == "ok"
         assert "X-Request-ID" in health.headers
 
+        ui = client.get("/")
+        assert ui.status_code == 200
+        assert "VeriRAG" in ui.text
+
+        fav = client.get("/favicon.ico")
+        assert fav.status_code == 200
+
         ingest = client.post(
             "/ingest",
             json={

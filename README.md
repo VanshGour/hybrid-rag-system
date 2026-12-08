@@ -1,8 +1,28 @@
-# Production-Grade Hybrid RAG System
+# VeriRAG — Hybrid Retrieval & Citation-Verified RAG Engine
 
-A modular, evaluation-driven **Hybrid Retrieval-Augmented Generation (RAG)** service combining **Okapi BM25 sparse search**, **Qdrant dense vector search**, **Reciprocal Rank Fusion (RRF)**, **second-stage reranking**, **citation & grounding guardrails**, and an **automated ablation evaluation harness**.
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg)](https://fastapi.tiangolo.com/)
+[![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20DB-dc244c.svg)](https://qdrant.tech/)
+[![CI](https://github.com/VanshGour/hybrid-rag-system/actions/workflows/ci.yml/badge.svg)](https://github.com/VanshGour/hybrid-rag-system/actions/workflows/ci.yml)
+[![Code style: Ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://docs.astral.sh/ruff/)
 
-## Architecture
+**VeriRAG** is an evaluation-driven, production-oriented **Hybrid Retrieval-Augmented Generation (RAG)** service. Instead of relying on naive vector similarity alone, it combines **Okapi BM25 lexical search** and **Qdrant dense vector retrieval** through **Reciprocal Rank Fusion (RRF)**, refines top candidates with a **second-stage reranker**, enforces **citation & faithfulness guardrails**, and ships with an **automated 4-way ablation benchmark** and an interactive **Developer Console UI**.
+
+---
+
+## Why VeriRAG?
+
+| Failure Mode in Naive RAG | How VeriRAG Solves It |
+|---|---|
+| Vector search misses exact error codes (`ERR_REDIS_OOM_503`), SKUs, or API paths | Parallel **Okapi BM25** retriever with identifier-preserving tokenization |
+| Raw BM25 & cosine scores live on incompatible scales | **Weighted Reciprocal Rank Fusion (`1 / (60 + rank)`)** merges ranks without brittle calibration |
+| Re-ingesting updated docs creates duplicate/stale chunks | **SHA-256 content hashing** skips unchanged files and atomically replaces modified documents |
+| LLMs hallucinate unsupported claims or fake `[9]` citations | **Confidence Gate + Citation Verifier** checks `[n]` bounds, scores sentence grounding, and triggers **safe abstention** |
+| Hard to prove retrieval changes actually improve quality | Built-in **4-way ablation runner** (`Sparse` vs `Dense` vs `Hybrid` vs `Hybrid + Rerank`) measuring IR + grounding metrics |
+
+---
+
+## System Architecture
 
 ```mermaid
 flowchart LR
@@ -20,59 +40,119 @@ flowchart LR
     Gate -- "Below Threshold" --> Abstain["Safe Abstention"]
     Gate -- "Pass" --> LLM["Grounded LLM Synthesizer"]
     LLM --> Verify["Citation & Grounding Verifier"]
-    Verify --> Resp["Answer + Verified Citations + Stage Timings"]
+    Verify --> Resp["Verified Answer + Citations + Stage Timings"]
 ```
 
-## Key Engineering Features
-- **Hybrid Retrieval + RRF:** Runs lexical BM25 (exact IDs, error codes, SKUs) and dense cosine search (semantic paraphrasing) in parallel, merging ranked lists via `weight / (rrf_k + rank)`.
-- **Idempotent Ingestion & Provenance:** SHA-256 content hashing skips unchanged documents, updates modified documents atomically, and tracks `source`, `section`, `page`, and character offsets per chunk.
-- **Citation & Grounding Guardrails:** Enforces inline `[n]` citations, validates citation indices against retrieved chunks, scores lexical/semantic grounding, and triggers safe abstention on out-of-domain queries.
-- **Pluggable Providers:** Works zero-config offline (`local_hash` embeddings + `qdrant_memory` + `extractive` grounded synthesizer) or scales to production (`sentence_transformers` / `openai` embeddings, remote `qdrant`, `cross_encoder` reranker, and `openai` / `ollama` LLMs).
-- **Automated Ablation Evals & Telemetry:** Compares `BM25 Only`, `Dense Only`, `Hybrid (RRF)`, and `Hybrid (RRF + Rerank)` across `Recall@5`, `Precision@5`, `MRR`, `NDCG@5`, `Citation Precision`, and `Abstention Accuracy`, with per-stage millisecond timings and `X-Request-ID` tracing.
+---
 
-## Quickstart (Local)
+## Ablation Benchmark (`hybrid-rag-eval`)
+
+Evaluated on the bundled technical corpus ([`data/sample_docs`](data/sample_docs)) and golden dataset ([`data/eval/golden_qa.jsonl`](data/eval/golden_qa.jsonl)) using the zero-API offline stack:
+
+| Pipeline | Recall@5 | Precision@5 | MRR | NDCG@5 | Cite Prec | KW Hit | Abstain Acc | Mean ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BM25 Sparse Only | 1.000 | 0.550 | 1.000 | 1.000 | 0.833 | 1.000 | 1.000 | 1.0 |
+| Dense Only | 1.000 | 0.467 | 1.000 | 1.000 | 0.833 | 1.000 | 1.000 | 2.2 |
+| Hybrid (RRF) | 1.000 | 0.467 | 1.000 | 1.000 | 0.833 | 1.000 | 1.000 | 2.7 |
+| Hybrid (RRF + Rerank) | 1.000 | 0.467 | 1.000 | 1.000 | 0.833 | 1.000 | 1.000 | 3.5 |
+
+---
+
+## Quickstart
+
+### 1. Local Setup (Runs Offline Out-of-the-Box)
 
 ```bash
-# 1. Create & activate virtual environment
+git clone https://github.com/VanshGour/hybrid-rag-system.git
+cd hybrid-rag-system
+
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # Linux/macOS: source .venv/bin/activate
 
-# 2. Install package + dev tools
 pip install -e ".[dev]"
-
-# Optional: install HuggingFace embeddings & cross-encoder reranker
+# Optional: HuggingFace SentenceTransformers + CrossEncoder reranker
 # pip install -e ".[dev,ml]"
 
-# 3. Copy environment config
 cp .env.example .env
+```
 
-# 4. Run tests & lint
-pytest -v
+### 2. Run Tests, Lint & Evaluation
+
+```bash
 ruff check src tests
-
-# 5. Run automated ablation evaluation
+pytest -v
 hybrid-rag-eval --docs-dir data/sample_docs --eval-file data/eval/golden_qa.jsonl
+```
 
-# 6. Start FastAPI server + interactive Workbench UI
+### 3. Launch API & Developer Console UI
+
+```bash
 uvicorn hybrid_rag.api.app:app --reload
 ```
 
-Open `http://localhost:8000` for the interactive **Hybrid RAG Workbench** or `http://localhost:8000/docs` for Swagger API docs.
+- **Developer Console UI:** `http://127.0.0.1:8000` (live KPI cards, sample query chips, latency waterfall bar, BM25/Dense/RRF/Rerank score inspector, and one-click ablation benchmark)
+- **Interactive OpenAPI Docs:** `http://127.0.0.1:8000/docs`
 
-## Docker Compose (API + Qdrant)
+### 4. Docker Compose (FastAPI + Qdrant)
 
 ```bash
 docker compose up --build
 ```
 
-## API Endpoints
-- `GET /` — Interactive Hybrid RAG Workbench UI
-- `GET /health` — Provider & index status
-- `POST /ingest` — Batch JSON document ingestion
-- `POST /ingest/files` — Multipart upload (`.md`, `.txt`, `.pdf`, `.json`, `.jsonl`)
-- `POST /ingest/sample` — Load bundled technical sample corpus
-- `GET /documents` / `DELETE /documents/{doc_id}` — List or delete indexed documents
-- `POST /query` — Run `hybrid`, `dense`, or `sparse` RAG query with verified citations & stage timings
-- `POST /evaluate` — Run 4-way ablation benchmark
-- `GET /metrics` — Latency percentiles (`p50`, `p95`) and abstention/grounding telemetry
+---
+
+## API Walkthrough (`curl`)
+
+```bash
+# 1. Load bundled technical corpus
+curl -X POST http://127.0.0.1:8000/ingest/sample
+
+# 2. Query with Hybrid Retrieval + Reranking
+curl -X POST http://127.0.0.1:8000/query \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "What should I do when ERR_REDIS_OOM_503 occurs in production?",
+    "mode": "hybrid",
+    "use_reranker": true,
+    "top_k": 5
+  }'
+
+# 3. Inspect latency percentiles & grounding telemetry
+curl http://127.0.0.1:8000/metrics
+```
+
+---
+
+## Pluggable Production Backends (`.env`)
+
+| Component | Offline Default | Production Options |
+|---|---|---|
+| Embeddings (`EMBEDDING_PROVIDER`) | `local_hash` | `sentence_transformers`, `openai` |
+| Vector DB (`VECTOR_STORE_BACKEND`) | `qdrant_memory` | `qdrant_remote`, `numpy` |
+| Reranker (`RERANKER_PROVIDER`) | `lexical` | `cross_encoder`, `none` |
+| LLM (`LLM_PROVIDER`) | `extractive` | `openai` (any OpenAI-compatible API), `ollama` |
+
+---
+
+## Project Structure
+
+```text
+hybrid-rag-system/
+├── src/hybrid_rag/
+│   ├── api/            # FastAPI endpoints + VeriRAG Console UI
+│   ├── evaluation/     # IR/grounding metrics + 4-way ablation runner
+│   ├── generation/     # Grounded prompts, LLM adapters & citation verifier
+│   ├── ingestion/      # Multi-format loader + structure-aware chunker
+│   ├── observability/  # Structured JSON logger + latency/grounding metrics
+│   ├── retrieval/      # BM25, Qdrant dense, RRF fusion & rerankers
+│   ├── config.py       # Pydantic Settings
+│   ├── models.py       # Typed schemas
+│   └── pipeline.py     # Thread-safe RAG orchestrator
+├── data/
+│   ├── sample_docs/    # Sample engineering runbooks & specs
+│   └── eval/           # Golden Q&A benchmark cases
+├── tests/              # Unit, guardrail, eval & FastAPI integration tests
+├── Dockerfile
+└── docker-compose.yml
+```

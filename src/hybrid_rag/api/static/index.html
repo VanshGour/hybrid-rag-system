@@ -3,181 +3,398 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hybrid RAG Workbench</title>
+  <title>VeriRAG — Hybrid Retrieval &amp; Grounding Console</title>
   <style>
     :root {
-      --bg: #0b1020;
-      --panel: #131a2e;
-      --border: #253052;
-      --text: #e6ecff;
-      --muted: #93a3c8;
-      --accent: #60a5fa;
-      --green: #34d399;
-      --amber: #fbbf24;
-      --red: #f87171;
+      --bg: #070b14;
+      --surface: #0f1628;
+      --surface-2: #151f38;
+      --border: #233154;
+      --text: #eef2ff;
+      --muted: #8b9cc4;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+      --cyan: #06b6d4;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg); color: var(--text); line-height: 1.5;
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #111b36 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
     }
     header {
-      padding: 18px 28px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 22, 40, 0.85);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
     }
-    header h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.01em; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: grid; place-items: center; font-weight: 800; font-size: 0.95rem;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { margin: 0; font-size: 0.78rem; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
     .pill {
-      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
-      background: #1b2542; border: 1px solid var(--border); color: var(--muted);
+      font-size: 0.76rem; padding: 5px 11px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      display: inline-flex; align-items: center; gap: 6px;
     }
-    main {
-      max-width: 1200px; margin: 24px auto; padding: 0 20px;
-      display: grid; grid-template-columns: 330px 1fr; gap: 20px;
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .container { max-width: 1280px; margin: 20px auto; padding: 0 22px 40px; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px; margin-bottom: 18px;
     }
-    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    @media (max-width: 980px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+      padding: 12px 15px;
+    }
+    .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-value { font-size: 1.28rem; font-weight: 700; margin-top: 2px; }
+    .kpi-sub { font-size: 0.74rem; color: var(--muted); }
+    .layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
     .card {
-      background: var(--panel); border: 1px solid var(--border);
+      background: var(--surface); border: 1px solid var(--border);
       border-radius: 12px; padding: 18px; margin-bottom: 16px;
     }
-    .card h2 { margin: 0 0 12px; font-size: 0.95rem; color: #cfe0ff; }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    .card-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; gap: 8px;
+    }
+    .card h2 { margin: 0; font-size: 0.94rem; font-weight: 650; color: #dbeafe; }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin: 10px 0 4px; }
     input, select, textarea, button {
       font: inherit; border-radius: 8px; border: 1px solid var(--border);
-      background: #0e1426; color: var(--text); padding: 9px 11px; width: 100%;
+      background: #090e1c; color: var(--text); padding: 9px 11px; width: 100%;
     }
-    textarea { resize: vertical; min-height: 84px; }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+    textarea { resize: vertical; min-height: 82px; }
     button {
-      background: #2563eb; border-color: #3b82f6; font-weight: 600;
-      cursor: pointer; margin-top: 10px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border: 1px solid #3b82f6; font-weight: 600; font-size: 0.86rem;
+      cursor: pointer; margin-top: 10px; transition: transform 0.08s ease, opacity 0.15s ease;
     }
-    button.secondary { background: #1c2642; border-color: var(--border); }
-    button:disabled { opacity: 0.6; cursor: wait; }
+    button:hover { opacity: 0.94; }
+    button:active { transform: translateY(1px); }
+    button.secondary { background: var(--surface-2); border-color: var(--border); }
+    button.ghost {
+      width: auto; margin: 0; padding: 3px 8px; font-size: 0.72rem;
+      background: transparent; border-color: var(--border); color: var(--muted);
+    }
+    button.ghost:hover { color: var(--red); border-color: var(--red); }
+    button:disabled { opacity: 0.55; cursor: wait; }
     .row { display: flex; gap: 10px; align-items: center; }
     .row > * { flex: 1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+    .chip {
+      width: auto; margin: 0; padding: 5px 10px; font-size: 0.74rem; font-weight: 500;
+      background: var(--accent-soft); border: 1px solid rgba(59, 130, 246, 0.35);
+      color: #bfdbfe; border-radius: 999px; cursor: pointer;
+    }
+    .chip.warn-chip {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.35); color: #fde68a;
+    }
+    .doc-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 8px; background: #0a1020;
+      border: 1px solid var(--border); margin-top: 7px; font-size: 0.8rem;
+    }
+    .doc-meta { font-size: 0.72rem; color: var(--muted); }
     .badge {
-      display: inline-block; font-size: 0.72rem; padding: 2px 8px;
-      border-radius: 999px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.73rem; padding: 3px 9px; border-radius: 999px; font-weight: 600;
     }
-    .ok { background: rgba(52, 211, 153, 0.15); color: var(--green); }
-    .warn { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
-    .err { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+    .ok { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .warn { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .err { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
     .answer-box {
-      background: #0d1324; border: 1px solid var(--border); border-radius: 10px;
-      padding: 16px; white-space: pre-wrap; font-size: 0.96rem;
+      background: #090e1c; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; white-space: pre-wrap; font-size: 0.95rem; line-height: 1.65;
     }
+    .waterfall {
+      display: flex; height: 9px; border-radius: 999px; overflow: hidden;
+      background: #090e1c; border: 1px solid var(--border); margin: 12px 0 6px;
+    }
+    .wf-seg { height: 100%; min-width: 3px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.74rem; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
     .cite-card {
-      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
-      margin-top: 8px; background: #0e1529; font-size: 0.85rem;
+      border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px;
+      margin-top: 8px; background: #0a1020; font-size: 0.84rem;
     }
-    .meta-line { font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 8px; }
-    th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    .cite-head { display: flex; justify-content: space-between; font-size: 0.75rem; color: #93c5fd; margin-bottom: 5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.77rem; margin-top: 8px; }
+    th, td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--border); }
     th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    details { margin-top: 14px; }
+    summary { cursor: pointer; font-size: 0.83rem; color: #bfdbfe; font-weight: 600; }
+    .toast-wrap {
+      position: fixed; bottom: 20px; right: 20px; z-index: 50;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .toast {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 14px; border-radius: 10px; font-size: 0.82rem;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    a.link { color: #93c5fd; text-decoration: none; font-size: 0.78rem; }
+    a.link:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Hybrid RAG Workbench <span style="color: var(--muted); font-weight: 400;">BM25 + Qdrant + RRF + Guardrails</span></h1>
-    <div id="healthPill" class="pill">Checking health...</div>
+    <div class="brand">
+      <div class="logo">V</div>
+      <div>
+        <h1>VeriRAG <span style="font-weight: 400; color: var(--muted);">— Hybrid Retrieval &amp; Grounding Engine</span></h1>
+        <p>Okapi BM25 + Qdrant Dense Search &middot; RRF Fusion &middot; Citation Guardrails &middot; Ablation Evals</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="link" href="/docs" target="_blank">OpenAPI Docs &nearr;</a>
+      <div id="healthPill" class="pill"><span class="dot"></span>Connecting...</div>
+    </div>
   </header>
-  <main>
-    <section>
-      <div class="card">
-        <h2>1. Knowledge Base</h2>
-        <button id="loadSampleBtn" class="secondary">Load Sample Tech Corpus</button>
-        <label for="fileInput">Upload Files (.md, .txt, .pdf, .json)</label>
-        <input id="fileInput" type="file" multiple accept=".md,.txt,.pdf,.json,.jsonl" />
-        <button id="uploadBtn">Upload &amp; Index</button>
-        <div id="docList" class="meta-line" style="margin-top: 12px;">No documents indexed yet.</div>
-      </div>
 
-      <div class="card">
-        <h2>2. Ablation Benchmark</h2>
-        <p class="meta-line">Compare Sparse vs Dense vs Hybrid RRF vs Hybrid+Rerank on the golden Q&amp;A suite.</p>
-        <button id="evalBtn" class="secondary">Run Evaluation Suite</button>
-        <div id="evalOut"></div>
+  <div class="container">
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Indexed Corpus</div>
+        <div class="kpi-value" id="kpiDocs">0 docs</div>
+        <div class="kpi-sub" id="kpiChunks">0 chunks active</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Queries Served</div>
+        <div class="kpi-value" id="kpiQueries">0</div>
+        <div class="kpi-sub" id="kpiAbstain">0.0% abstained</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Latency (p50 / p95)</div>
+        <div class="kpi-value" id="kpiLatency">0 / 0 ms</div>
+        <div class="kpi-sub" id="kpiMeanLat">mean 0 ms</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Mean Grounding</div>
+        <div class="kpi-value" id="kpiGrounding">0%</div>
+        <div class="kpi-sub">Citation verification score</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Active Stack</div>
+        <div class="kpi-value" id="kpiStack" style="font-size: 0.95rem; margin-top: 6px;">-</div>
+        <div class="kpi-sub" id="kpiLlm">-</div>
       </div>
     </section>
 
-    <section>
-      <div class="card">
-        <h2>3. Ask a Question</h2>
-        <textarea id="queryInput" placeholder="e.g., How does Reciprocal Rank Fusion combine BM25 and dense search?"></textarea>
-        <div class="row">
-          <div>
-            <label for="modeSelect">Retrieval Mode</label>
-            <select id="modeSelect">
-              <option value="hybrid" selected>Hybrid (BM25 + Dense RRF)</option>
-              <option value="dense">Dense Only</option>
-              <option value="sparse">BM25 Sparse Only</option>
-            </select>
+    <main class="layout">
+      <section>
+        <div class="card">
+          <div class="card-head">
+            <h2>1. Knowledge Base</h2>
+            <button id="loadSampleBtn" class="ghost" style="color: #93c5fd; border-color: rgba(59,130,246,0.4);">+ Sample Corpus</button>
           </div>
-          <div>
-            <label for="rerankSelect">Second-Stage Reranker</label>
-            <select id="rerankSelect">
-              <option value="true" selected>Enabled</option>
-              <option value="false">Disabled</option>
-            </select>
-          </div>
-          <div>
-            <label for="topKInput">Top K</label>
-            <input id="topKInput" type="number" min="1" max="15" value="5" />
-          </div>
+          <label for="fileInput">Ingest Documents (.md, .txt, .pdf, .json, .jsonl)</label>
+          <input id="fileInput" type="file" multiple accept=".md,.txt,.pdf,.json,.jsonl" />
+          <button id="uploadBtn">Upload &amp; Index (SHA-256 Dedup)</button>
+          <div id="docList" style="margin-top: 12px;"></div>
         </div>
-        <button id="askBtn">Run Hybrid RAG Query</button>
-      </div>
 
-      <div class="card" id="resultCard" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-          <h2 style="margin: 0;">Verified Answer</h2>
-          <div id="guardrailBadge"></div>
+        <div class="card">
+          <div class="card-head">
+            <h2>2. 4-Way Ablation Benchmark</h2>
+          </div>
+          <p class="doc-meta" style="margin: 0 0 6px;">
+            Compares BM25 Sparse, Dense, Hybrid RRF, and Hybrid+Rerank across the golden Q&amp;A dataset.
+          </p>
+          <button id="evalBtn" class="secondary">Run Evaluation Suite</button>
+          <div id="evalOut"></div>
         </div>
-        <div id="answerBox" class="answer-box"></div>
-        <div id="timingsLine" class="meta-line" style="margin-top: 10px;"></div>
-        <h2 style="margin-top: 16px;">Citations</h2>
-        <div id="citationsBox"></div>
-      </div>
-    </section>
-  </main>
+      </section>
+
+      <section>
+        <div class="card">
+          <div class="card-head">
+            <h2>3. Query &amp; Provenance Inspector</h2>
+          </div>
+          <div class="doc-meta">Quick test prompts:</div>
+          <div class="chips">
+            <button type="button" class="chip" data-q="What should I do when ERR_REDIS_OOM_503 occurs in production?">Exact Error Code (BM25)</button>
+            <button type="button" class="chip" data-q="How does Reciprocal Rank Fusion combine dense and sparse scores?">RRF Architecture</button>
+            <button type="button" class="chip" data-q="What is the public developer rate limit and burst allowance?">API Rate Limit</button>
+            <button type="button" class="chip warn-chip" data-q="What is the annual pricing for QuantumCompute GPU clusters in Tokyo?">Out-of-Domain (Abstain Test)</button>
+          </div>
+          <textarea id="queryInput" placeholder="Ask a technical question over the indexed corpus..."></textarea>
+          <div class="row">
+            <div>
+              <label for="modeSelect">Retrieval Mode</label>
+              <select id="modeSelect">
+                <option value="hybrid" selected>Hybrid (BM25 + Dense RRF)</option>
+                <option value="dense">Dense Only</option>
+                <option value="sparse">BM25 Sparse Only</option>
+              </select>
+            </div>
+            <div>
+              <label for="rerankSelect">Second-Stage Reranker</label>
+              <select id="rerankSelect">
+                <option value="true" selected>Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </div>
+            <div>
+              <label for="topKInput">Top K</label>
+              <input id="topKInput" type="number" min="1" max="15" value="5" />
+            </div>
+          </div>
+          <button id="askBtn">Run Hybrid RAG Query</button>
+        </div>
+
+        <div class="card" id="resultCard" style="display: none;">
+          <div class="card-head">
+            <h2>Verified Response</h2>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <span id="reqIdTag" class="doc-meta"></span>
+              <span id="guardrailBadge"></span>
+            </div>
+          </div>
+          <div id="answerBox" class="answer-box"></div>
+
+          <div class="waterfall" id="waterfallBar"></div>
+          <div class="legend" id="timingsLegend"></div>
+
+          <h2 style="margin-top: 16px;">Verified Citations</h2>
+          <div id="citationsBox"></div>
+
+          <details>
+            <summary>Hybrid Retrieval Score Breakdown (BM25 vs Dense vs RRF vs Rerank)</summary>
+            <div id="breakdownBox"></div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
 
   <script>
-    async function refreshHealthAndDocs() {
-      const [hRes, dRes] = await Promise.all([fetch('/health'), fetch('/documents')]);
+    function toast(msg) {
+      const wrap = document.getElementById('toastWrap');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    async function refreshState() {
+      const [hRes, dRes, mRes] = await Promise.all([
+        fetch('/health'), fetch('/documents'), fetch('/metrics')
+      ]);
       const h = await hRes.json();
       const docs = await dRes.json();
-      document.getElementById('healthPill').textContent =
-        `${h.vector_store} | ${h.llm_provider} | ${h.indexed_documents} docs / ${h.indexed_chunks} chunks`;
+      const m = await mRes.json();
+
+      document.getElementById('healthPill').innerHTML =
+        `<span class="dot"></span>${h.vector_store} &middot; ${h.indexed_chunks} chunks`;
+      document.getElementById('kpiDocs').textContent = `${h.indexed_documents} docs`;
+      document.getElementById('kpiChunks').textContent = `${h.indexed_chunks} chunks active`;
+      document.getElementById('kpiQueries').textContent = `${m.total_queries}`;
+      document.getElementById('kpiAbstain').textContent =
+        `${(m.abstention_rate * 100).toFixed(1)}% abstained`;
+      document.getElementById('kpiLatency').textContent =
+        `${m.latency_ms.p50} / ${m.latency_ms.p95} ms`;
+      document.getElementById('kpiMeanLat').textContent = `mean ${m.latency_ms.mean} ms`;
+      document.getElementById('kpiGrounding').textContent =
+        `${(m.mean_grounding_score * 100).toFixed(1)}%`;
+      document.getElementById('kpiStack').textContent = `${h.embedding_provider} + ${h.reranker_provider}`;
+      document.getElementById('kpiLlm').textContent = `LLM: ${h.llm_provider}`;
+
       const docEl = document.getElementById('docList');
+      docEl.innerHTML = '';
       if (!docs.length) {
-        docEl.textContent = 'No documents indexed yet. Click "Load Sample Tech Corpus" to start.';
-      } else {
-        docEl.innerHTML = docs.map(d =>
-          `<div>• <strong>${d.source}</strong> (${d.chunk_count} chunks)</div>`
-        ).join('');
+        const empty = document.createElement('div');
+        empty.className = 'doc-meta';
+        empty.textContent = 'No documents indexed. Click "+ Sample Corpus" or upload files.';
+        docEl.appendChild(empty);
+        return;
       }
+      docs.forEach(d => {
+        const row = document.createElement('div');
+        row.className = 'doc-item';
+        const info = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = d.source;
+        const meta = document.createElement('div');
+        meta.className = 'doc-meta';
+        meta.textContent = `${d.chunk_count} chunks · ${d.content_hash.slice(0, 8)}`;
+        info.append(name, meta);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'ghost';
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = async () => {
+          await fetch(`/documents/${d.doc_id}`, { method: 'DELETE' });
+          toast(`Deleted ${d.source}`);
+          refreshState();
+        };
+        row.append(info, delBtn);
+        docEl.appendChild(row);
+      });
     }
+
+    document.querySelectorAll('.chip').forEach(btn => {
+      btn.onclick = () => {
+        document.getElementById('queryInput').value = btn.dataset.q;
+        document.getElementById('askBtn').click();
+      };
+    });
 
     document.getElementById('loadSampleBtn').onclick = async () => {
       const res = await fetch('/ingest/sample', { method: 'POST' });
       const data = await res.json();
-      await refreshHealthAndDocs();
-      alert(`Ingested ${data.ingested_docs} docs (${data.skipped_unchanged_docs} unchanged), ${data.total_chunks_indexed} new chunks.`);
+      await refreshState();
+      toast(`Sample corpus: ${data.ingested_docs} ingested, ${data.skipped_unchanged_docs} unchanged (${data.ingest_ms}ms)`);
     };
 
     document.getElementById('uploadBtn').onclick = async () => {
       const files = document.getElementById('fileInput').files;
-      if (!files.length) return alert('Choose at least one file.');
+      if (!files.length) return toast('Select at least one file first.');
       const fd = new FormData();
       for (const f of files) fd.append('files', f);
       const res = await fetch('/ingest/files', { method: 'POST', body: fd });
       const data = await res.json();
-      await refreshHealthAndDocs();
-      alert(`Ingested ${data.ingested_docs} docs, ${data.total_chunks_indexed} chunks.`);
+      await refreshState();
+      toast(`Indexed ${data.ingested_docs} docs (${data.total_chunks_indexed} chunks)`);
     };
 
     document.getElementById('askBtn').onclick = async () => {
       const query = document.getElementById('queryInput').value.trim();
-      if (!query) return;
+      if (!query) return toast('Enter a question first.');
       const btn = document.getElementById('askBtn');
       btn.disabled = true;
       try {
@@ -194,22 +411,97 @@
         const data = await res.json();
         document.getElementById('resultCard').style.display = 'block';
         document.getElementById('answerBox').textContent = data.answer;
+        document.getElementById('reqIdTag').textContent = `req:${data.request_id.slice(0, 8)}`;
+
         const badge = document.getElementById('guardrailBadge');
         if (data.abstained) {
-          badge.innerHTML = `<span class="badge warn">Abstained safely</span>`;
+          badge.className = 'badge warn';
+          badge.textContent = 'Safe Abstention';
         } else if (data.verification.is_grounded) {
-          badge.innerHTML = `<span class="badge ok">Grounded (${(data.verification.grounding_score * 100).toFixed(0)}%)</span>`;
+          badge.className = 'badge ok';
+          badge.textContent = `Grounded · ${(data.verification.grounding_score * 100).toFixed(0)}%`;
         } else {
-          badge.innerHTML = `<span class="badge err">Low grounding (${(data.verification.grounding_score * 100).toFixed(0)}%)</span>`;
+          badge.className = 'badge err';
+          badge.textContent = `Low Grounding · ${(data.verification.grounding_score * 100).toFixed(0)}%`;
         }
+
         const t = data.timings_ms;
-        document.getElementById('timingsLine').textContent =
-          `Latency: total ${t.total_ms}ms (sparse ${t.sparse_ms}ms | dense ${t.dense_ms}ms | fusion ${t.fusion_ms}ms | rerank ${t.rerank_ms}ms | gen ${t.generation_ms}ms)`;
-        document.getElementById('citationsBox').innerHTML = data.citations.length
-          ? data.citations.map(c =>
-              `<div class="cite-card"><div class="meta-line">[${c.citation_index}] ${c.source}${c.section ? ' — ' + c.section : ''} (score: ${c.score})</div><div>${c.snippet}</div></div>`
-            ).join('')
-          : '<div class="meta-line">No citations attached.</div>';
+        const stages = [
+          ['Sparse BM25', t.sparse_ms, '#3b82f6'],
+          ['Dense Qdrant', t.dense_ms, '#06b6d4'],
+          ['RRF Fusion', t.fusion_ms, '#8b5cf6'],
+          ['Rerank', t.rerank_ms, '#f59e0b'],
+          ['Generation', t.generation_ms, '#10b981'],
+          ['Verify', t.verification_ms, '#ec4899'],
+        ];
+        const sumMs = stages.reduce((acc, s) => acc + s[1], 0) || 1;
+        const wf = document.getElementById('waterfallBar');
+        const leg = document.getElementById('timingsLegend');
+        wf.innerHTML = '';
+        leg.innerHTML = `<span><strong>Total: ${t.total_ms}ms</strong></span>`;
+        stages.forEach(([label, ms, color]) => {
+          if (ms <= 0) return;
+          const seg = document.createElement('div');
+          seg.className = 'wf-seg';
+          seg.style.width = `${Math.max(4, (ms / sumMs) * 100)}%`;
+          seg.style.background = color;
+          seg.title = `${label}: ${ms}ms`;
+          wf.appendChild(seg);
+
+          const item = document.createElement('span');
+          item.innerHTML = `<i class="swatch" style="background:${color}"></i>${label}: ${ms}ms`;
+          leg.appendChild(item);
+        });
+
+        const citeBox = document.getElementById('citationsBox');
+        citeBox.innerHTML = '';
+        if (!data.citations.length) {
+          const none = document.createElement('div');
+          none.className = 'doc-meta';
+          none.textContent = 'No citations attached (abstained or ungrounded).';
+          citeBox.appendChild(none);
+        } else {
+          data.citations.forEach(c => {
+            const card = document.createElement('div');
+            card.className = 'cite-card';
+            const head = document.createElement('div');
+            head.className = 'cite-head';
+            head.textContent = `[${c.citation_index}] ${c.source}${c.section ? ' · ' + c.section : ''}`;
+            const sc = document.createElement('span');
+            sc.textContent = `score ${c.score}`;
+            head.appendChild(sc);
+            const body = document.createElement('div');
+            body.textContent = c.snippet;
+            card.append(head, body);
+            citeBox.appendChild(card);
+          });
+        }
+
+        const bd = document.getElementById('breakdownBox');
+        bd.innerHTML = '';
+        if (data.retrieved_chunks.length) {
+          const tbl = document.createElement('table');
+          tbl.innerHTML = `<thead><tr><th>Source / Chunk</th><th>BM25</th><th>Dense</th><th>RRF</th><th>Rerank</th></tr></thead>`;
+          const tbody = document.createElement('tbody');
+          data.retrieved_chunks.forEach(rc => {
+            const tr = document.createElement('tr');
+            const c0 = document.createElement('td');
+            c0.textContent = `${rc.chunk.source} (${rc.chunk.section || 'root'})`;
+            const c1 = document.createElement('td');
+            c1.textContent = rc.sparse_rank ? `#${rc.sparse_rank} (${rc.sparse_score.toFixed(2)})` : '—';
+            const c2 = document.createElement('td');
+            c2.textContent = rc.dense_rank ? `#${rc.dense_rank} (${rc.dense_score.toFixed(2)})` : '—';
+            const c3 = document.createElement('td');
+            c3.textContent = rc.rrf_score !== null ? rc.rrf_score.toFixed(4) : '—';
+            const c4 = document.createElement('td');
+            c4.textContent = rc.rerank_score !== null ? rc.rerank_score.toFixed(3) : '—';
+            tr.append(c0, c1, c2, c3, c4);
+            tbody.appendChild(tr);
+          });
+          tbl.appendChild(tbody);
+          bd.appendChild(tbl);
+        }
+        await refreshState();
       } finally {
         btn.disabled = false;
       }
@@ -220,18 +512,21 @@
       btn.disabled = true;
       try {
         const res = await fetch('/evaluate', { method: 'POST' });
+        if (!res.ok) return toast('Load sample corpus first before running evals.');
         const data = await res.json();
         const rows = data.reports.map(r =>
-          `<tr><td>${r.label}</td><td>${r.recall_at_5.toFixed(2)}</td><td>${r.mrr.toFixed(2)}</td><td>${r.ndcg_at_5.toFixed(2)}</td><td>${r.mean_latency_ms}ms</td></tr>`
+          `<tr><td>${r.label}</td><td>${r.recall_at_5.toFixed(2)}</td><td>${r.mrr.toFixed(2)}</td><td>${r.ndcg_at_5.toFixed(2)}</td><td>${r.abstention_accuracy.toFixed(2)}</td><td>${r.mean_latency_ms}ms</td></tr>`
         ).join('');
         document.getElementById('evalOut').innerHTML =
-          `<table><thead><tr><th>Mode</th><th>R@5</th><th>MRR</th><th>NDCG</th><th>ms</th></tr></thead><tbody>${rows}</tbody></table>`;
+          `<table><thead><tr><th>Pipeline</th><th>R@5</th><th>MRR</th><th>NDCG</th><th>Abst</th><th>ms</th></tr></thead><tbody>${rows}</tbody></table>`;
+        await refreshState();
+        toast('4-way ablation benchmark completed');
       } finally {
         btn.disabled = false;
       }
     };
 
-    refreshHealthAndDocs();
+    refreshState();
   </script>
 </body>
 </html>
