@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test-and-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Lint with ruff
+        run: ruff check src tests
+      - name: Run unit and integration tests
+        run: pytest -v
+      - name: Run Hybrid RAG evaluation smoke benchmark
+        run: hybrid-rag-eval --docs-dir data/sample_docs --eval-file data/eval/golden_qa.jsonl

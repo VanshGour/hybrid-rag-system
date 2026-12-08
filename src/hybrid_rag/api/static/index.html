@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hybrid RAG Workbench</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --border: #253052;
+      --text: #e6ecff;
+      --muted: #93a3c8;
+      --accent: #60a5fa;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5;
+    }
+    header {
+      padding: 18px 28px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.01em; }
+    .pill {
+      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
+      background: #1b2542; border: 1px solid var(--border); color: var(--muted);
+    }
+    main {
+      max-width: 1200px; margin: 24px auto; padding: 0 20px;
+      display: grid; grid-template-columns: 330px 1fr; gap: 20px;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 0.95rem; color: #cfe0ff; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea, button {
+      font: inherit; border-radius: 8px; border: 1px solid var(--border);
+      background: #0e1426; color: var(--text); padding: 9px 11px; width: 100%;
+    }
+    textarea { resize: vertical; min-height: 84px; }
+    button {
+      background: #2563eb; border-color: #3b82f6; font-weight: 600;
+      cursor: pointer; margin-top: 10px;
+    }
+    button.secondary { background: #1c2642; border-color: var(--border); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .row > * { flex: 1; }
+    .badge {
+      display: inline-block; font-size: 0.72rem; padding: 2px 8px;
+      border-radius: 999px; font-weight: 600;
+    }
+    .ok { background: rgba(52, 211, 153, 0.15); color: var(--green); }
+    .warn { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .err { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+    .answer-box {
+      background: #0d1324; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; white-space: pre-wrap; font-size: 0.96rem;
+    }
+    .cite-card {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      margin-top: 8px; background: #0e1529; font-size: 0.85rem;
+    }
+    .meta-line { font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 8px; }
+    th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    th:first-child, td:first-child { text-align: left; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Hybrid RAG Workbench <span style="color: var(--muted); font-weight: 400;">BM25 + Qdrant + RRF + Guardrails</span></h1>
+    <div id="healthPill" class="pill">Checking health...</div>
+  </header>
+  <main>
+    <section>
+      <div class="card">
+        <h2>1. Knowledge Base</h2>
+        <button id="loadSampleBtn" class="secondary">Load Sample Tech Corpus</button>
+        <label for="fileInput">Upload Files (.md, .txt, .pdf, .json)</label>
+        <input id="fileInput" type="file" multiple accept=".md,.txt,.pdf,.json,.jsonl" />
+        <button id="uploadBtn">Upload &amp; Index</button>
+        <div id="docList" class="meta-line" style="margin-top: 12px;">No documents indexed yet.</div>
+      </div>
+
+      <div class="card">
+        <h2>2. Ablation Benchmark</h2>
+        <p class="meta-line">Compare Sparse vs Dense vs Hybrid RRF vs Hybrid+Rerank on the golden Q&amp;A suite.</p>
+        <button id="evalBtn" class="secondary">Run Evaluation Suite</button>
+        <div id="evalOut"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>3. Ask a Question</h2>
+        <textarea id="queryInput" placeholder="e.g., How does Reciprocal Rank Fusion combine BM25 and dense search?"></textarea>
+        <div class="row">
+          <div>
+            <label for="modeSelect">Retrieval Mode</label>
+            <select id="modeSelect">
+              <option value="hybrid" selected>Hybrid (BM25 + Dense RRF)</option>
+              <option value="dense">Dense Only</option>
+              <option value="sparse">BM25 Sparse Only</option>
+            </select>
+          </div>
+          <div>
+            <label for="rerankSelect">Second-Stage Reranker</label>
+            <select id="rerankSelect">
+              <option value="true" selected>Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </div>
+          <div>
+            <label for="topKInput">Top K</label>
+            <input id="topKInput" type="number" min="1" max="15" value="5" />
+          </div>
+        </div>
+        <button id="askBtn">Run Hybrid RAG Query</button>
+      </div>
+
+      <div class="card" id="resultCard" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h2 style="margin: 0;">Verified Answer</h2>
+          <div id="guardrailBadge"></div>
+        </div>
+        <div id="answerBox" class="answer-box"></div>
+        <div id="timingsLine" class="meta-line" style="margin-top: 10px;"></div>
+        <h2 style="margin-top: 16px;">Citations</h2>
+        <div id="citationsBox"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function refreshHealthAndDocs() {
+      const [hRes, dRes] = await Promise.all([fetch('/health'), fetch('/documents')]);
+      const h = await hRes.json();
+      const docs = await dRes.json();
+      document.getElementById('healthPill').textContent =
+        `${h.vector_store} | ${h.llm_provider} | ${h.indexed_documents} docs / ${h.indexed_chunks} chunks`;
+      const docEl = document.getElementById('docList');
+      if (!docs.length) {
+        docEl.textContent = 'No documents indexed yet. Click "Load Sample Tech Corpus" to start.';
+      } else {
+        docEl.innerHTML = docs.map(d =>
+          `<div>• <strong>${d.source}</strong> (${d.chunk_count} chunks)</div>`
+        ).join('');
+      }
+    }
+
+    document.getElementById('loadSampleBtn').onclick = async () => {
+      const res = await fetch('/ingest/sample', { method: 'POST' });
+      const data = await res.json();
+      await refreshHealthAndDocs();
+      alert(`Ingested ${data.ingested_docs} docs (${data.skipped_unchanged_docs} unchanged), ${data.total_chunks_indexed} new chunks.`);
+    };
+
+    document.getElementById('uploadBtn').onclick = async () => {
+      const files = document.getElementById('fileInput').files;
+      if (!files.length) return alert('Choose at least one file.');
+      const fd = new FormData();
+      for (const f of files) fd.append('files', f);
+      const res = await fetch('/ingest/files', { method: 'POST', body: fd });
+      const data = await res.json();
+      await refreshHealthAndDocs();
+      alert(`Ingested ${data.ingested_docs} docs, ${data.total_chunks_indexed} chunks.`);
+    };
+
+    document.getElementById('askBtn').onclick = async () => {
+      const query = document.getElementById('queryInput').value.trim();
+      if (!query) return;
+      const btn = document.getElementById('askBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            mode: document.getElementById('modeSelect').value,
+            use_reranker: document.getElementById('rerankSelect').value === 'true',
+            top_k: Number(document.getElementById('topKInput').value)
+          })
+        });
+        const data = await res.json();
+        document.getElementById('resultCard').style.display = 'block';
+        document.getElementById('answerBox').textContent = data.answer;
+        const badge = document.getElementById('guardrailBadge');
+        if (data.abstained) {
+          badge.innerHTML = `<span class="badge warn">Abstained safely</span>`;
+        } else if (data.verification.is_grounded) {
+          badge.innerHTML = `<span class="badge ok">Grounded (${(data.verification.grounding_score * 100).toFixed(0)}%)</span>`;
+        } else {
+          badge.innerHTML = `<span class="badge err">Low grounding (${(data.verification.grounding_score * 100).toFixed(0)}%)</span>`;
+        }
+        const t = data.timings_ms;
+        document.getElementById('timingsLine').textContent =
+          `Latency: total ${t.total_ms}ms (sparse ${t.sparse_ms}ms | dense ${t.dense_ms}ms | fusion ${t.fusion_ms}ms | rerank ${t.rerank_ms}ms | gen ${t.generation_ms}ms)`;
+        document.getElementById('citationsBox').innerHTML = data.citations.length
+          ? data.citations.map(c =>
+              `<div class="cite-card"><div class="meta-line">[${c.citation_index}] ${c.source}${c.section ? ' — ' + c.section : ''} (score: ${c.score})</div><div>${c.snippet}</div></div>`
+            ).join('')
+          : '<div class="meta-line">No citations attached.</div>';
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    document.getElementById('evalBtn').onclick = async () => {
+      const btn = document.getElementById('evalBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/evaluate', { method: 'POST' });
+        const data = await res.json();
+        const rows = data.reports.map(r =>
+          `<tr><td>${r.label}</td><td>${r.recall_at_5.toFixed(2)}</td><td>${r.mrr.toFixed(2)}</td><td>${r.ndcg_at_5.toFixed(2)}</td><td>${r.mean_latency_ms}ms</td></tr>`
+        ).join('');
+        document.getElementById('evalOut').innerHTML =
+          `<table><thead><tr><th>Mode</th><th>R@5</th><th>MRR</th><th>NDCG</th><th>ms</th></tr></thead><tbody>${rows}</tbody></table>`;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    refreshHealthAndDocs();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{"id": "q1", "query": "How does Reciprocal Rank Fusion combine dense and sparse scores?", "relevant_sources": ["hybrid_retrieval_architecture.md"], "expected_keywords": ["60", "rank"], "should_abstain": false}
+{"id": "q2", "query": "What should I do when ERR_REDIS_OOM_503 occurs in production?", "relevant_sources": ["incident_runbook_redis.md"], "expected_keywords": ["allkeys-lru", "SCAN"], "should_abstain": false}
+{"id": "q3", "query": "What is the public developer rate limit and burst allowance?", "relevant_sources": ["api_rate_limiting_policy.md"], "expected_keywords": ["60", "15"], "should_abstain": false}
+{"id": "q4", "query": "How often must API keys be rotated and how are compromised tokens revoked?", "relevant_sources": ["api_rate_limiting_policy.md"], "expected_keywords": ["90", "revoke"], "should_abstain": false}
+{"id": "q5", "query": "What command triggers a Helm rollback if p95 latency regresses?", "relevant_sources": ["deployment_checklist.md"], "expected_keywords": ["helm rollback"], "should_abstain": false}
+{"id": "q6", "query": "When Redis p95 latency exceeds 45ms, what should engineers inspect first?", "relevant_sources": ["incident_runbook_redis.md"], "expected_keywords": ["SLOWLOG"], "should_abstain": false}
+{"id": "q7", "query": "What is the annual pricing for QuantumCompute GPU clusters in Tokyo?", "relevant_sources": [], "expected_keywords": [], "should_abstain": true}
+{"id": "q8", "query": "Who won the 1998 World Cup final and what was the score?", "relevant_sources": [], "expected_keywords": [], "should_abstain": true}
